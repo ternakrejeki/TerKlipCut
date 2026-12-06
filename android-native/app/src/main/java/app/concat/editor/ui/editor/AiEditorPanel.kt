@@ -467,8 +467,8 @@ fun AiSettingsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip("Gemini Gratis", selected = mode == AiMode.GEMINI) { mode = AiMode.GEMINI }
-                    ChoiceChip("Server / Bridge", selected = mode == AiMode.BRIDGE) { mode = AiMode.BRIDGE }
+                    ChoiceChip("Gemini Gratis", selected = mode == AiMode.GEMINI, onClick = { mode = AiMode.GEMINI })
+                    ChoiceChip("Server / Bridge", selected = mode == AiMode.BRIDGE, onClick = { mode = AiMode.BRIDGE })
                 }
 
                 if (mode == AiMode.GEMINI) {
