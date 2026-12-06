@@ -109,7 +109,7 @@ import kotlinx.coroutines.delay
 private enum class Menu { Root, Audio, Text }
 
 /** A tool's options, open above the toolbar. */
-private enum class Panel { Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover }
+private enum class Panel { Ai, Speed, Volume, Opacity, Fade, Crop, Mask, Animation, TextNew, TextEdit, Effects, Filters, Transitions, Aspect, Background, Captions, Speech, Voiceover, Stickers, Cover }
 
 /** The panels that belong to the selected clip, closed when it is let go. */
 private val CLIP_PANELS = setOf(Panel.Speed, Panel.Volume, Panel.Opacity, Panel.Fade, Panel.Crop, Panel.Mask, Panel.Animation, Panel.TextEdit, Panel.Effects, Panel.Filters)
@@ -147,6 +147,10 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
     val catalogue: CatalogueViewModel = viewModel(
         key = "catalogue",
         factory = viewModelFactory { initializer { CatalogueViewModel(application) } },
+    )
+    val ai: AiEditorViewModel = viewModel(
+        key = "$path#$session#ai",
+        factory = viewModelFactory { initializer { AiEditorViewModel(application) } },
     )
     val ui by model.ui.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -249,6 +253,8 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                 name = view?.name ?: "",
                 resolution = view?.let { resolutionLabel(it) } ?: "",
                 canExport = view != null && view.clips.isNotEmpty(),
+                aiActive = panel == Panel.Ai,
+                onAi = { panel = if (panel == Panel.Ai) null else Panel.Ai },
                 onClose = { model.close(onClosed) },
                 onRename = { renaming = true },
                 onExport = { exporting = true },
@@ -353,6 +359,7 @@ fun EditorScreen(path: String, session: Int, onClosed: () -> Unit, startTool: St
                         Box(Modifier.fillMaxWidth().heightIn(max = room)) {
                             val close = { panel = null }
                             when (shownPanel) {
+                                Panel.Ai -> AiEditorPanel(ai, model, close)
                                 Panel.Speed -> selected?.let { SpeedPanel(it, model::setSpeed, close) }
                                 Panel.Volume -> selected?.let { VolumePanel(it, model::setVolume, model::toggleMute, close) }
                                 Panel.Opacity -> selected?.let { OpacityPanel(it, model::setOpacity, close) }
@@ -490,6 +497,8 @@ private fun TopBar(
     name: String,
     resolution: String,
     canExport: Boolean,
+    aiActive: Boolean,
+    onAi: () -> Unit,
     onClose: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
@@ -502,6 +511,20 @@ private fun TopBar(
         Box(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = stringResource(R.string.phoneCommon_rename), onClick = onRename), contentAlignment = Alignment.Center) {
             Text(name, style = ConcatType.heading, color = ConcatColors.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Spacing.sm))
         }
+        Box(
+            Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm))
+                .background(if (aiActive) ConcatColors.accentSoft else Color.Transparent)
+                .border(1.dp, if (aiActive) ConcatColors.accent else ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
+                .clickable(onClickLabel = "TerKlipCut AI", onClick = onAi).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ConcatIcon(ConcatIcons.Sparkle, tint = ConcatColors.accent, size = 13.dp)
+                Spacer(Modifier.width(4.dp))
+                Text("AI", style = ConcatType.badge.copy(fontSize = 11.sp), color = ConcatColors.accent)
+            }
+        }
+        Spacer(Modifier.width(Spacing.xs))
         if (resolution.isNotEmpty()) {
             Box(
                 Modifier.height(28.dp).clip(RoundedCornerShape(Radii.sm)).border(1.dp, ConcatColors.lineStrong, RoundedCornerShape(Radii.sm))
@@ -624,6 +647,7 @@ private fun toolsFor(selected: Clip?, menu: Menu, mainTrackId: String?, panel: P
     if (selected == null) {
         return when (menu) {
             Menu.Root -> listOf(
+                Tool(ConcatIcons.Sparkle, "AI", active = panel == Panel.Ai, onClick = open(Panel.Ai)),
                 Tool(ConcatIcons.Razor, stringResource(R.string.titleBar_edit), onClick = a.selectMain),
                 Tool(ConcatIcons.Music, stringResource(R.string.common_audio)) { a.setMenu(Menu.Audio) },
                 Tool(ConcatIcons.TextMark, stringResource(R.string.common_text)) { a.setMenu(Menu.Text) },

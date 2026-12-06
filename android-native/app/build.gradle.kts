@@ -32,8 +32,8 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        // The shipping app's id: this replaces the Slint app on the phone.
-        applicationId = "app.concat.editor"
+        // TerKlipCut Android application id (fork of Concat).
+        applicationId = "com.ternakrejeki.terklipcut"
         minSdk = 26
         targetSdk = 35
         versionCode = concatVersionCode

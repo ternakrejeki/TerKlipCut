@@ -24,8 +24,9 @@
 
     <application
         android:name=".ConcatApplication"
-        android:label="Concat"
+        android:label="TerKlipCut"
         android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity

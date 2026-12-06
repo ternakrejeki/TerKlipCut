@@ -53,11 +53,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.concat.editor.BuildConfig
+import app.concat.editor.ai.AiConfig
+import app.concat.editor.ai.AiMode
 import app.concat.editor.api.ModelInfo
 import app.concat.editor.api.VersionInfo
 import app.concat.editor.concat
 import app.concat.editor.models.sizeLabel
 import app.concat.editor.ui.Palette
+import app.concat.editor.ui.editor.AiSettingsDialog
 import app.concat.editor.ui.editor.ModelFacts
 import app.concat.editor.ui.icons.ConcatIcons
 import java.io.File
@@ -94,6 +97,9 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
     val models by model.models.state.collectAsStateWithLifecycle()
     val version by model.version.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf<ModelInfo?>(null) }
+    val settingsContext = LocalContext.current
+    var aiSettings by remember { mutableStateOf(AiConfig.load(settingsContext)) }
+    var editingAi by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { model.load() }
     BackHandler(onBack = onBack)
 
@@ -108,6 +114,37 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item { Heading("TerKlipCut AI") }
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Palette.surface)
+                        .clickable { editingAi = true }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (aiSettings.mode == AiMode.GEMINI) "Gemini API (AI Studio)" else "Server / Local Dev Bridge",
+                            color = Palette.text,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            when {
+                                !aiSettings.isReady -> "Belum diatur — ketuk untuk isi API Key atau URL"
+                                aiSettings.mode == AiMode.GEMINI -> "Aktif • Model: ${aiSettings.geminiModel}"
+                                else -> "Aktif • ${aiSettings.bridgeUrl}"
+                            },
+                            color = Palette.muted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Text("Atur", color = Palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
+            }
             item { Heading(stringResource(R.string.settings_language)) }
             item { LanguageRow() }
             item { Heading(stringResource(R.string.phoneSettings_captionsModels)) }
@@ -131,13 +168,13 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
                     var copied by remember { mutableStateOf(false) }
                     TextButton(onClick = {
                         val details = listOf(
-                            "Concat ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            "TerKlipCut ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                             "Engine ${version?.concat ?: "?"}, API ${version?.apiVersion ?: "?"}" + if (model.fake) ", in memory" else "",
                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
                             "ABI ${android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "?"}",
                         ).joinToString("\n")
                         context.getSystemService(android.content.ClipboardManager::class.java)
-                            .setPrimaryClip(ClipData.newPlainText("Concat", details))
+                            .setPrimaryClip(ClipData.newPlainText("TerKlipCut", details))
                         copied = true
                     }) {
                         Text(stringResource(if (copied) R.string.phoneSettings_copied else R.string.phoneSettings_copyDetails))
@@ -154,6 +191,19 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
+    }
+
+    if (editingAi) {
+        AiSettingsDialog(
+            initial = aiSettings,
+            onDismiss = { editingAi = false },
+            onSave = { updated ->
+                AiConfig.save(settingsContext, updated)
+                aiSettings = updated
+                editingAi = false
+            },
+            onOpenAiStudio = { AiConfig.openAiStudioKeyPage(settingsContext) },
+        )
     }
 
     deleting?.let { info ->
