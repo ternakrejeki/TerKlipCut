@@ -100,7 +100,7 @@ const SITE: &str = "https://concatapp.com";
 /// Concat's home on the web: its library and its forum.
 const HOME: &str = "https://concatapp.com/";
 /// The repository: the code, the issues, the releases.
-pub const REPOSITORY: &str = "https://github.com/jub0t/Concat";
+pub const REPOSITORY: &str = "https://github.com/ternakrejeki/TerKlipCut";
 
 /// Where each of the launch screen's links goes, by the name the screen
 /// sends. One table, so a moved page is one line here. Every address is a
@@ -110,7 +110,7 @@ pub const REPOSITORY: &str = "https://github.com/jub0t/Concat";
 pub fn link(name: &str) -> Option<String> {
     Some(match name {
         "guides" => format!("{SITE}/guides/"),
-        "report" => format!("{SITE}/guides/report-a-problem/"),
+        "report" => format!("{REPOSITORY}/issues"),
         "github" => REPOSITORY.to_owned(),
         // The gradient card: Concat's home on the web.
         "website" => HOME.to_owned(),

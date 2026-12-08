@@ -36,7 +36,7 @@ use crate::dirs::AppDirs;
 use crate::models;
 
 /// The repository the releases are read from.
-pub const REPO: &str = "jub0t/Concat";
+pub const REPO: &str = "ternakrejeki/TerKlipCut";
 
 /// The first release with a Version page: the earliest one a person can
 /// come back from, so the earliest one offered.

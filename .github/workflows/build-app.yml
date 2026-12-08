@@ -59,6 +59,10 @@ on:
         description: Target to build (all, linux-x86_64, linux-aarch64, macos-arm64, macos-x86_64, windows-x86_64)
         type: string
         default: "linux-x86_64"
+      appimage_only:
+        description: On Linux, package and upload only the AppImage (~140 MB instead of 575 MB)
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       ref:
@@ -846,7 +850,7 @@ jobs:
       # Arch Linux package, from the same folder as the .deb and .rpm.
       # Arch ships x86_64 only, so aarch64 comes from Arch Linux ARM.
       - name: Package (Arch Linux)
-        if: matrix.platform == 'linux'
+        if: matrix.platform == 'linux' && !(github.event_name == 'workflow_dispatch' && inputs.appimage_only)
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -897,26 +901,29 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           NFPM_ARCH: ${{ matrix.nfpm }}
           ARCH: ${{ matrix.appimage }}
+          APPIMAGE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.appimage_only }}
         run: |
           set -euo pipefail
           name="Concat-${VERSION}-linux-${{ matrix.arch }}"
           export STAGE="$PWD/stage/$name"
 
-          # What the packages add over the folder: the launcher, and a
-          # desktop entry that names the program by its installed path.
-          mkdir -p "$STAGE/pkg"
-          printf '#!/bin/sh\nexec /opt/concat/concat "$@"\n' > "$STAGE/pkg/concat"
-          chmod +x "$STAGE/pkg/concat"
-          sed 's|^Exec=concat|Exec=/opt/concat/concat %U|' "$STAGE/concat.desktop" > "$STAGE/pkg/concat.desktop"
+          if [ "$APPIMAGE_ONLY" != "true" ]; then
+            # What the packages add over the folder: the launcher, and a
+            # desktop entry that names the program by its installed path.
+            mkdir -p "$STAGE/pkg"
+            printf '#!/bin/sh\nexec /opt/concat/concat "$@"\n' > "$STAGE/pkg/concat"
+            chmod +x "$STAGE/pkg/concat"
+            sed 's|^Exec=concat|Exec=/opt/concat/concat %U|' "$STAGE/concat.desktop" > "$STAGE/pkg/concat.desktop"
 
-          scripts/ci/fetch.sh "nfpm-$( [ "${{ matrix.arch }}" = x86_64 ] && echo x86_64 || echo arm64 )" nfpm.tar.gz
-          mkdir -p nfpm && tar -xzf nfpm.tar.gz -C nfpm
-          # From inside the folder: nfpm names files relative to where it
-          # runs, and expands no variables in their paths.
-          for kind in deb rpm; do
-            (cd "$STAGE" && "$OLDPWD/nfpm/nfpm" package -f "$OLDPWD/assets/linux/nfpm.yaml" -p "$kind" -t "$OLDPWD/stage/$name.$kind")
-          done
-          rm -r "$STAGE/pkg"
+            scripts/ci/fetch.sh "nfpm-$( [ "${{ matrix.arch }}" = x86_64 ] && echo x86_64 || echo arm64 )" nfpm.tar.gz
+            mkdir -p nfpm && tar -xzf nfpm.tar.gz -C nfpm
+            # From inside the folder: nfpm names files relative to where it
+            # runs, and expands no variables in their paths.
+            for kind in deb rpm; do
+              (cd "$STAGE" && "$OLDPWD/nfpm/nfpm" package -f "$OLDPWD/assets/linux/nfpm.yaml" -p "$kind" -t "$OLDPWD/stage/$name.$kind")
+            done
+            rm -r "$STAGE/pkg"
+          fi
 
           # The AppDir: the binary and its lib/ under usr/bin, so the
           # rpath holds; the desktop entry and icon at the root, where
@@ -969,7 +976,7 @@ jobs:
       # A library the package forgot to depend on fails here rather than
       # on somebody's machine. See scripts/ci/smoke-linux.sh.
       - name: Smoke test in clean distributions (Linux)
-        if: matrix.platform == 'linux'
+        if: matrix.platform == 'linux' && !(github.event_name == 'workflow_dispatch' && inputs.appimage_only)
         timeout-minutes: 25
         env:
           VERSION: ${{ steps.version.outputs.version }}
