@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // TerKlipCut AI Bridge Server
 // Supports:
+//   - PROVIDER=agy         (local dev testing via Antigravity CLI `agy -p`, Rp 0 API cost)
 //   - PROVIDER=codex       (local dev testing via Codex CLI, Rp 0 API cost)
 //   - PROVIDER=gemini      (Google Gemini API via GEMINI_API_KEY)
 //   - PROVIDER=openrouter  (OpenRouter Gateway via OPENROUTER_API_KEY)
@@ -40,9 +41,43 @@ function buildCombinedPrompt({ systemPrompt, history, project, prompt }) {
   ].join("\n");
 }
 
+function runAgyCli(fullPrompt) {
+  return new Promise((resolve, reject) => {
+    const agyBin = process.env.AGY_BIN || "agy";
+    const effort = process.env.AGY_EFFORT || "low";
+    const timeout = process.env.AGY_TIMEOUT || "60s";
+    const args = ["--disable-slash-commands", "--effort", effort, "--print-timeout", timeout];
+    if (process.env.AGY_MODEL) args.push("--model", process.env.AGY_MODEL);
+    args.push("-p", fullPrompt);
+
+    const child = spawn(agyBin, args, {
+      cwd: os.tmpdir(),
+      stdio: ["ignore", "pipe", "pipe"],
+      env: process.env,
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => (stdout += d.toString()));
+    child.stderr.on("data", (d) => (stderr += d.toString()));
+    child.on("error", (err) => reject(new Error(`Gagal menjalankan agy CLI: ${err.message}`)));
+    child.on("close", (code) => {
+      if (code !== 0 && !stdout.trim()) {
+        return reject(new Error(`agy exited ${code}: ${(stderr || stdout).slice(0, 300)}`));
+      }
+      try {
+        resolve(extractJsonObject(stdout));
+      } catch (err) {
+        reject(new Error(`${err.message}\nSTDERR: ${stderr.slice(0, 200)}`));
+      }
+    });
+  });
+}
+
 function runCodexCli(fullPrompt) {
   return new Promise((resolve, reject) => {
-    const child = spawn("codex", ["exec", "--skip-git-repo-check", "-"], {
+    const codexBin = process.env.CODEX_BIN || "codex";
+    const child = spawn(codexBin, ["exec", "--skip-git-repo-check", "-"], {
+      cwd: os.tmpdir(),
       stdio: ["pipe", "pipe", "pipe"],
       env: process.env,
     });
@@ -174,6 +209,7 @@ const server = http.createServer(async (req, res) => {
       let plan;
       if (PROVIDER === "gemini") plan = await runGeminiApi(body);
       else if (PROVIDER === "openrouter") plan = await runOpenRouterApi(body);
+      else if (PROVIDER === "agy") plan = await runAgyCli(buildCombinedPrompt(body));
       else plan = await runCodexCli(buildCombinedPrompt(body));
 
       const normalized = {
